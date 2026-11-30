@@ -237,6 +237,7 @@ export function generateBlankQuestionnairePdf(p: BlankPdfParams): { doc: jsPDF; 
     else if (isChoice) body = 6 + (twoCol ? Math.ceil(opts.length / 2) : opts.length) * 6.2 + (opts.includes("Other") ? LINE_GAP : 0);
     else if (q.type === "rating_grid" || q.type === "rank") body = 10 + Math.min(3, q.gridRows?.length ?? 0) * 9; // header + a few rows
     else if (q.type === "indicators") body = Math.min(2, q.indicatorRows?.length ?? 0) * 13;
+    else if (q.type === "table") body = 22 + Math.min(2, q.tableRows?.length ?? 0) * 12; // header + a couple of rows
 
     ensure(head + body + 6);
 
@@ -293,6 +294,8 @@ export function generateBlankQuestionnairePdf(p: BlankPdfParams): { doc: jsPDF; 
       drawGrid({ ...q, gridColumns: RANK_LABELS.slice(0, rankCountOf(q)) });
     } else if (q.type === "indicators" && q.indicatorRows) {
       drawIndicators(q);
+    } else if (q.type === "table" && q.tableRows && q.tableColumns) {
+      drawTable(q);
     } else {
       writeLines(2, M + 10, CONTENT_W - 10);
     }
@@ -340,6 +343,86 @@ export function generateBlankQuestionnairePdf(p: BlankPdfParams): { doc: jsPDF; 
       });
       y += 3;
     });
+  }
+
+  /** Fixed rows x columns, with an empty cell to write in (or tick circles for choice columns). */
+  function drawTable(q: QuestionDefinition) {
+    const cols = q.tableColumns!;
+    const rows = q.tableRows!.map(clean);
+    const x0 = M + 10;
+    const w = CONTENT_W - 10;
+    // Row-label column: narrow for "Process 1"-style labels, wider for named rows.
+    setText(8, "bold", INK);
+    const longestWord = Math.max(...rows.flatMap((r) => r.split(/\s+/).map((w) => doc.getTextWidth(w))));
+    const labelW = Math.min(36, Math.max(16, longestWord + 4, ...rows.map((r) => doc.getTextWidth(r) / 2 + 6)));
+    const weight = (c: (typeof cols)[number]) => (c.type === "text" ? 2.2 : c.type === "select" ? 1.25 : 1);
+    const total = cols.reduce((n, c) => n + weight(c), 0);
+    const widths = cols.map((c) => ((w - labelW) * weight(c)) / total);
+    const xs = widths.map((_, i) => x0 + labelW + widths.slice(0, i).reduce((n, v) => n + v, 0));
+    setText(7.5, "bold", MUTED);
+    const heads = cols.map((c, i) => doc.splitTextToSize(clean(c.label), widths[i] - 3) as string[]);
+    const headH = Math.max(...heads.map((h) => h.length)) * lineH(7.5) + 3.5;
+    const optLines = (c: (typeof cols)[number], cw: number) => {
+      setText(7, "normal", INK);
+      const lines: string[][] = [[]];
+      let lw = 0;
+      (c.options ?? []).map(clean).forEach((o) => {
+        const ow = doc.getTextWidth(o) + 5.5;
+        if (lw + ow > cw - 2 && lines[lines.length - 1].length) {
+          lines.push([]);
+          lw = 0;
+        }
+        lines[lines.length - 1].push(o);
+        lw += ow;
+      });
+      return lines;
+    };
+    const selectLines = Math.max(1, ...cols.map((c, i) => (c.type === "select" ? optLines(c, widths[i]).length : 1)));
+    const rowH = Math.max(11, selectLines * 4.6 + 4);
+
+    const header = () => {
+      y += 3;
+      doc.setFillColor(241, 245, 249);
+      doc.rect(x0, y, w, headH, "F");
+      setText(7.5, "bold", MUTED);
+      heads.forEach((h, i) => h.forEach((l, li) => doc.text(l, xs[i] + 1.5, y + 3.6 + li * lineH(7.5))));
+      y += headH;
+    };
+    header();
+
+    rows.forEach((row) => {
+      if (y + rowH > BOTTOM) {
+        newPage();
+        header();
+      }
+      setText(8, "bold", INK);
+      (doc.splitTextToSize(row, labelW - 2) as string[]).forEach((l, li) => doc.text(l, x0 + 1.5, y + 4.5 + li * lineH(8)));
+      cols.forEach((c, i) => {
+        const cx = xs[i];
+        if (c.type === "select") {
+          setText(7, "normal", INK);
+          optLines(c, widths[i]).forEach((ln, li) => {
+            let ox = cx + 1.5;
+            const oy = y + 4.8 + li * 4.6;
+            ln.forEach((o) => {
+              doc.setDrawColor(INK[0], INK[1], INK[2]);
+              doc.setLineWidth(0.25);
+              doc.circle(ox + 1.1, oy - 0.9, 1.1, "S");
+              doc.text(o, ox + 3, oy);
+              ox += doc.getTextWidth(o) + 5.5;
+            });
+          });
+        }
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.2);
+        doc.line(cx, y, cx, y + rowH); // column divider
+      });
+      doc.setDrawColor(RULE[0], RULE[1], RULE[2]);
+      doc.setLineWidth(0.25);
+      doc.line(x0, y + rowH, x0 + w, y + rowH);
+      y += rowH;
+    });
+    y += 2;
   }
 
   function drawGrid(q: QuestionDefinition) {

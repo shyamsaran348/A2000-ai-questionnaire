@@ -26,6 +26,19 @@ export function formatAnswer(q: QuestionDefinition | undefined, stored: StoredLi
   if (typeof val === "object") {
     const entries = Object.entries(val as Record<string, unknown>);
     if (!entries.length) return "";
+    if (q?.type === "table") {
+      const cols = q.tableColumns ?? [];
+      return entries
+        .map(([row, cells]) => {
+          const c = (cells && typeof cells === "object" ? cells : {}) as Record<string, unknown>;
+          const parts = cols
+            .filter((col) => String(c[col.key] ?? "").trim())
+            .map((col) => `${col.label}: ${String(c[col.key]).trim()}`);
+          return parts.length ? `${row} - ${parts.join("; ")}` : "";
+        })
+        .filter(Boolean)
+        .join("\n");
+    }
     if (q?.type === "rank") {
       return entries
         .sort((a, b) => Number(a[1]) - Number(b[1]))

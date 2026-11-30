@@ -310,6 +310,10 @@ function QuestionField({
           <IndicatorRows q={q} value={value} department={department} state={state} disabled={disabled} />
         )}
 
+        {q.type === "table" && q.tableRows && q.tableColumns && (
+          <TableField q={q} value={value} department={department} state={state} disabled={disabled} hasError={!!error} />
+        )}
+
         {otherSelected && (
           <div className="mt-2.5 sm:max-w-md">
             <input
@@ -541,6 +545,87 @@ function IndicatorRows({
             })}
           </div>
         </div>
+      ))}
+    </div>
+  );
+}
+
+/** A small fixed-row table: each row is a card with one input per column (stacks on phones). */
+function TableField({
+  q,
+  value,
+  department,
+  state,
+  disabled,
+  hasError,
+}: {
+  q: QuestionDefinition;
+  value: unknown;
+  department: string;
+  state: Api;
+  disabled?: boolean;
+  hasError?: boolean;
+}) {
+  const rows = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, Record<string, string>>) : {};
+
+  const setCell = (row: string, col: string, v: string) => {
+    const nextRow = { ...(rows[row] ?? {}), [col]: v };
+    if (!v) delete nextRow[col];
+    const next = { ...rows, [row]: nextRow };
+    if (!Object.keys(nextRow).length) delete next[row];
+    state.setAnswer(q.key, next, department);
+  };
+
+  return (
+    <div className="space-y-3">
+      {q.tableRows!.map((row) => (
+        <fieldset key={row} className="rounded-md border border-slate-200 bg-slate-50/60 px-3.5 pb-3.5 pt-2.5">
+          <legend className="px-1 text-[13px] font-semibold text-slate-700">{row}</legend>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 lg:grid-cols-3">
+            {q.tableColumns!.map((col) => {
+              const id = `input-${q.key}-${row}-${col.key}`.replace(/[^A-Za-z0-9_-]/g, "_");
+              const cell = rows[row]?.[col.key] ?? "";
+              return (
+                <div key={col.key} className={col.type === "text" ? "col-span-2 sm:col-span-1" : "flex flex-col justify-end"}>
+                  <label htmlFor={id} className="mb-1 block text-[12.5px] text-slate-600">
+                    {col.label}
+                  </label>
+                  {col.type === "select" ? (
+                    <select
+                      id={id}
+                      value={cell}
+                      disabled={disabled}
+                      onChange={(e) => setCell(row, col.key, e.target.value)}
+                      className={inputClass(false, "bg-white py-2 text-[14px]")}
+                    >
+                      <option value="">Select</option>
+                      {(col.options ?? []).map((o) => (
+                        <option key={o} value={o}>
+                          {o}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      id={id}
+                      type="text"
+                      inputMode={col.type === "number" ? "decimal" : undefined}
+                      value={cell}
+                      placeholder={col.placeholder}
+                      disabled={disabled}
+                      aria-invalid={hasError && col.type === "number" ? true : undefined}
+                      onChange={(e) =>
+                        setCell(row, col.key, col.type === "number" ? e.target.value.replace(/[^\d.,]/g, "") : e.target.value)
+                      }
+                      onBlur={() => state.validateField(q, department)}
+                      className={inputClass(false, "bg-white py-2 text-[14px]")}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
       ))}
     </div>
   );

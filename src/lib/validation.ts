@@ -298,6 +298,22 @@ export function validateAnswer(
 ): { error?: string; otherError?: string } {
   const val = stored?.value;
 
+  if (q.type === "table") {
+    const rows = val && typeof val === "object" && !Array.isArray(val) ? (val as Record<string, Record<string, unknown>>) : {};
+    const filled = Object.values(rows).some((r) => r && Object.values(r).some((v) => String(v ?? "").trim()));
+    if (!filled) return q.required ? { error: "This question is required." } : {};
+    for (const col of q.tableColumns ?? []) {
+      if (col.type !== "number") continue;
+      for (const r of Object.values(rows)) {
+        const v = String(r?.[col.key] ?? "").replace(/,/g, "").trim();
+        if (v && !(Number.isFinite(Number(v)) && Number(v) >= 0)) {
+          return { error: `“${col.label}” must be a number, e.g. 25.` };
+        }
+      }
+    }
+    return {};
+  }
+
   if (isEmptyValue(val)) {
     return q.required ? { error: "This question is required." } : {};
   }

@@ -3,6 +3,19 @@ export interface QuestionOption {
   label: string;
 }
 
+/** Playbook Section 07 discovery domains: A Business, B People, C Process, D Technology,
+ *  E Data, F Current AI, G Security & Governance, H Business Outcomes. */
+export type PlaybookDomain = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H";
+
+/** One column of a `table` question. */
+export interface TableColumn {
+  key: string;
+  label: string;
+  type: "text" | "number" | "select";
+  options?: string[];
+  placeholder?: string;
+}
+
 export interface QuestionDefinition {
   key: string;
   label: string;
@@ -10,8 +23,10 @@ export interface QuestionDefinition {
    * rating_grid: one choice per row from shared `gridColumns` (stored as the 1-based column index).
    * rank:        pick the top `rankCount` (default 3) of `gridRows` (stored as { row: rank }).
    * indicators:  each row of `indicatorRows` has its own options (stored as { row label: option }).
+   * table:       one row per `tableRows` label, one input per `tableColumns` entry
+   *              (stored as { row label: { column key: value } }).
    */
-  type: "text" | "textarea" | "select" | "radio" | "checkbox" | "rating_grid" | "rank" | "indicators" | "number";
+  type: "text" | "textarea" | "select" | "radio" | "checkbox" | "rating_grid" | "rank" | "indicators" | "number" | "table";
   placeholder?: string;
   options?: QuestionOption[] | string[];
   gridColumns?: string[];
@@ -25,6 +40,12 @@ export interface QuestionDefinition {
   required?: boolean;
   /** Input format used for validation and the right mobile keyboard. */
   format?: "email" | "phone" | "url";
+  /** table: row labels (fixed, e.g. "Accounting / ERP", or numbered, e.g. "Process 1"). */
+  tableRows?: string[];
+  /** table: the inputs in each row. */
+  tableColumns?: TableColumn[];
+  /** Playbook discovery domain, when it differs from the section's. Not shown to clients. */
+  domain?: PlaybookDomain;
 }
 
 export interface SectionDefinition {
@@ -34,6 +55,8 @@ export interface SectionDefinition {
   defaultDepartment: string;
   description: string;
   questions: QuestionDefinition[];
+  /** Playbook discovery domain of the section (set automatically in industries.ts). Not shown to clients. */
+  domain?: PlaybookDomain;
 }
 
 export const HOSPITAL_QUESTIONNAIRE_SECTIONS: SectionDefinition[] = [
