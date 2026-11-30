@@ -99,6 +99,7 @@ import { TRAVEL_QUESTIONNAIRE_SECTIONS } from "./travel-seed";
 import { VENTURE_CAPITAL_QUESTIONNAIRE_SECTIONS } from "./venture-capital-seed";
 import { WATER_QUESTIONNAIRE_SECTIONS } from "./water-seed";
 import type { IndustryId } from "@/lib/validation";
+import { withReadinessBlock } from "./readiness-block";
 
 export interface IndustryConfig {
   id: IndustryId;
@@ -123,7 +124,7 @@ export interface IndustryConfig {
   };
 }
 
-export const INDUSTRIES: IndustryConfig[] = [
+const INDUSTRY_LIST: IndustryConfig[] = [
   {
     id: "hospital",
     name: "Hospital & Healthcare",
@@ -1085,6 +1086,9 @@ export const INDUSTRIES: IndustryConfig[] = [
     },
   },
 ];
+
+/** Every industry, with the standard AI-readiness questions added (see readiness-block.ts). */
+export const INDUSTRIES: IndustryConfig[] = INDUSTRY_LIST.map((i) => ({ ...i, sections: withReadinessBlock(i.sections) }));
 
 /** For pickers and filters: alphabetical by name. */
 export const INDUSTRIES_BY_NAME: IndustryConfig[] = [...INDUSTRIES].sort((a, b) => a.name.localeCompare(b.name));

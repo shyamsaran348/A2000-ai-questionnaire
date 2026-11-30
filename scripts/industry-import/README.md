@@ -42,5 +42,10 @@ Two document layouts are understood, and the right one is picked automatically:
   standard organisation name, contact person, email and phone fields, and the last section gets the sign-off
   line with the document's declaration. "Typically answered by" is inferred from the section title.
 
+Every industry automatically gets the standard AI-readiness questions from
+`src/lib/data/readiness-block.ts` (current AI tools, official vs unofficial use, AI policy, AI skills by
+role, champions, staff sentiment, repetitive hours, previous initiatives, data that must never leave).
+They are appended to the industry's "AI Readiness" section, and any the document already asks are skipped.
+
 Always read `check.py` output and skim `show.py` output before generating: a new document layout
 may need a small parser change.
