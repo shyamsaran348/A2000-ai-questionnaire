@@ -156,6 +156,137 @@ def parse_lines(lines, src):
     close()
     return doc
 
+# ---------------------------------------------------------------------------
+# Newer layout ("AI REQUIREMENT GATHERING QUESTIONNAIRE"): questions numbered 1..N straight
+# through the document, section headings either "2. Business Priorities" or unnumbered.
+# ---------------------------------------------------------------------------
+
+V2_END = re.compile(r'^(Declaration|Respondent confirmation|Confirmation$|I confirm|Name:|Signature:|Completed by|Date:|'
+                    r'Information [Gg]athered|How the information|Opportunity Mapping|Important\b|Responsible Use|'
+                    r'Confidentiality, Privilege|Defence Information|Additional Notes$|These are)')
+V2_Q = re.compile(r'^(\d+)\.\s+(.*)$')
+
+def v2_split_opts(line):
+    out = []
+    for p in split_opts(line):
+        # "Not applicable / Other: ____" -> two choices
+        m = re.match(r'^(.*?)\s*/\s*Other\s*:?\s*_*$', p)
+        if m and m.group(1): out += [m.group(1).strip(), 'Other']; continue
+        p = re.sub(r'\s*:\s*_*$', '', p).strip()
+        if re.match(r'^Other\b', p) and len(p) < 12: p = 'Other'
+        if p: out.append(p)
+    return out
+
+SINGLE_LABEL = re.compile(
+    r'^(how many|how large|how big|approximately|roughly|what is (the|your) (approximate|estimated|typical|average|single|largest|'
+    r'biggest|main|primary|overall|current|annual|monthly)|what (percentage|proportion|share)|what is your approximate|how (often|frequently|long|quickly|fast|'
+    r'reliable|complete|well|easily|mature|accurate|consistent|confident|much|ready|prepared|important|satisfied|centrali[sz]ed|standardi[sz]ed|'
+    r'digiti[sz]ed|formal|automated|predictable|effectively|comfortable|open)|when\b|for how many|are |is |can |do you have|does |has |have |would |which level|what level|'
+    r'what (implementation )?budget|what stage|which stage|what size|which (statement|option) best|what is the estimated)', re.I)
+
+def v2_kind(label, opts):
+    t = label.lower()
+    if re.search(r'\brank\b', t) or re.search(r'top (three|3)\b', t): return 'rank', None
+    m = re.search(r'(select|choose|tick) (up to|a maximum of|no more than) (two|three|four|2|3|4)', t)
+    if m: return 'multi', {'two': 2, 'three': 3, 'four': 4}.get(m.group(3), int(m.group(3)) if m.group(3).isdigit() else 3)
+    if re.search(r'(select|tick) all|all that apply', t): return 'multi', None
+    if re.search(r'\((select|choose|tick) one\)|select one\b|choose one\b', t): return 'one', None
+    m = re.match(r'^which (two|three) ', t)
+    if m: return 'multi', 2 if m.group(1) == 'two' else 3
+    numeric = sum(bool(re.search(r'\d|₹|%', o)) for o in opts) >= max(3, len(opts) - 2)
+    if re.search(r'\bbest describes\b|^which level\b', t): return 'one', None
+    if re.match(r'^(which|who are|what are)\b', t) and not numeric: return 'multi', None
+    if re.search(r'\bsingle\b|\blargest\b|\bbiggest (?!difference)|\bis most common\b|^how (are|is) (your )?(business |marketing )?systems connected|^how would you prefer', t):
+        return 'one', None
+    if SINGLE_LABEL.match(label): return 'one', None
+    ol = ' | '.join(opts).lower()
+    if re.search(r'\bcombination\b|\bmix of\b|\bmixed\b|\bvaries\b|\bdepends\b', ol): return 'one', None
+    if sum(bool(re.search(r'\d|₹|%', o)) for o in opts) >= max(3, len(opts) - 2): return 'one', None
+    if re.search(r'^(yes|no)\b', ol) or re.search(r'\| (yes|no|partly|partially)\b', ol): return 'one', None
+    return 'multi', None
+
+V2_MARK = re.compile(r'\s*\((?:optional;?\s*)?(?:select|choose|tick)[^)]*\)\s*|\s*\b(?:Rank|Please rank) (?:1 to 3|1[–-]3|your top three)[^.?]*\.?\s*$|'
+                     r'\s*(?:Select|Choose|Tick) (?:all that apply|one|up to (?:two|three|four|\d))\.?\s*$', re.I)
+
+def v2_finish(q):
+    label = V2_MARK.sub(' ', q['label'])
+    label = re.sub(r'\s+', ' ', label).strip()
+    out = {'n': q['n'], 'label': label, 'required': False}
+    opts = q['opts']
+    if not opts:
+        out['type'] = 'textarea'; return out
+    kind, mx = v2_kind(q['label'] + ' ' + ' '.join(q['notes']), opts)
+    if kind == 'rank':
+        out['type'] = 'rank'; out['rows'] = opts
+    else:
+        out['type'] = 'checkbox' if kind == 'multi' else 'radio'
+        out['options'] = opts
+        if mx: out['max'] = mx
+    if q['notes']: out['help'] = ' '.join(q['notes'])
+    if q['blank_after']:
+        # A writing line under a choice question: keep the free-text part as its own field.
+        m = re.match(r'^(.*?\?)\s+(.+)$', out['label'])
+        if m:
+            out['label'] = m.group(1); out['followup'] = m.group(2)
+        else:
+            out['followup'] = 'Please add any details or examples.'
+    return out
+
+def parse_v2(lines, src):
+    doc = {'source': src, 'format': 'v2', 'title': None, 'ref': None, 'intro': None, 'sections': [], 'declaration': None}
+    S = [l for l in lines if isinstance(l, str)]
+    for i, l in enumerate(S):
+        if l.strip().upper() == 'AI REQUIREMENT GATHERING QUESTIONNAIRE':
+            doc['title'] = S[i - 1].strip().title().replace(' And ', ' and ').replace('&', '&'); break
+    expected, sec, q, started, ended = 1, None, None, False, False
+    def close():
+        nonlocal q
+        if q is not None: sec['questions'].append(v2_finish(q))
+        q = None
+    def is_q(j, n):
+        m = V2_Q.match(S[j].strip()) if j < len(S) else None
+        return bool(m) and int(m.group(1)) == n
+    for i, raw in enumerate(S):
+        s = raw.strip()
+        if not s or ended: continue
+        m = V2_Q.match(s)
+        # Section heading: a numbered line whose number is not the next question number,
+        # a numbered line followed by the real question with the same number, or a plain line followed by the next question.
+        heading = None
+        if m and (int(m.group(1)) != expected or is_q(i + 1, expected)) and is_q(i + 1, expected) and '?' not in s:
+            heading = m.group(2).strip()
+        elif not m and not s.startswith(('☐', '_')) and is_q(i + 1, expected) and (started or 'profile' in s.lower()):
+            heading = s
+        if heading:
+            close(); started = True
+            sec = {'n': len(doc['sections']) + 1, 'title': heading, 'desc': '', 'dept': '', 'questions': []}
+            doc['sections'].append(sec); continue
+        if not started:
+            if re.match(r'^(Purpose|Scope)\b', s): doc['intro'] = ((doc['intro'] or '') + ' ' + s).strip()
+            continue
+        if m and int(m.group(1)) == expected:
+            close()
+            q = {'n': f"{sec['n']}.{len(sec['questions']) + 1}", 'doc_n': expected, 'label': m.group(2).strip(), 'opts': [], 'notes': [], 'blank_after': False}
+            expected += 1; continue
+        if V2_END.match(s):
+            close(); ended = True; continue
+        if q is None:
+            sec['desc'] = (sec['desc'] + ' ' + s).strip(); continue
+        if s.startswith('☐'):
+            q['opts'] += v2_split_opts(s); continue
+        if re.match(r'^_+$', s):
+            if q['opts']: q['blank_after'] = True
+            continue
+        q['notes'].append(s)
+    close()
+    for l in S:
+        if re.match(r'^(Declaration|Respondent confirmation)\s*:', l.strip()):
+            doc['declaration'] = l.split(':', 1)[1].strip(); break
+        if re.match(r'^I confirm that', l.strip()):
+            doc['declaration'] = l.strip(); break
+    doc['question_count'] = expected - 1
+    return doc
+
 def pdf_lines(path, pdf=None):
     """Text of a PDF via Ghostscript (cached next to the JSON output)."""
     if not os.path.exists(path):
@@ -185,7 +316,8 @@ if __name__ == '__main__':
         else: continue
         # Older printable layout lists choices down each column instead of across.
         COLUMN_MAJOR = f.startswith(('A2000_Advertising', 'A2000_Agriculture'))
-        doc = parse_lines(lines, f)
+        v2 = not any(isinstance(l, str) and SECRE.match(l.strip()) for l in lines)  # no "Section N –" headings
+        doc = parse_v2(lines, f) if v2 else parse_lines(lines, f)
         json.dump(doc, open(os.path.join(outdir, base + '.json'), 'w'), ensure_ascii=False, indent=1)
         nq = sum(len(s['questions']) for s in doc['sections'])
         print(f"{base}: {doc['title']} | ref={doc['ref']} | {len(doc['sections'])} sections, {nq} questions")

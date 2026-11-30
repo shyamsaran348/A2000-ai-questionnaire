@@ -116,6 +116,7 @@ export default function InternalDashboard() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [industryFilter, setIndustryFilter] = useState("all");
+  const [industryQuery, setIndustryQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [resendingId, setResendingId] = useState<string | null>(null);
@@ -622,8 +623,13 @@ export default function InternalDashboard() {
                 )}
 
                 <FormSection title="Questionnaire" description="Which industry assessment should this client complete?">
-                  <div role="radiogroup" aria-label="Industry questionnaire" className="grid gap-3 sm:grid-cols-2">
-                    {INDUSTRIES.map((ind) => {
+                  <IndustrySearch value={industryQuery} onChange={setIndustryQuery} count={INDUSTRIES.length} />
+                  <div
+                    role="radiogroup"
+                    aria-label="Industry questionnaire"
+                    className="mt-3 grid max-h-[26rem] gap-3 overflow-y-auto pr-1 sm:grid-cols-2"
+                  >
+                    {filterIndustries(industryQuery, form.industry).map((ind) => {
                       const Icon = ind.icon;
                       const selected = form.industry === ind.id;
                       return (
@@ -649,6 +655,9 @@ export default function InternalDashboard() {
                         </label>
                       );
                     })}
+                    {filterIndustries(industryQuery, form.industry).length === 0 && (
+                      <p className="text-sm text-slate-500 sm:col-span-2">No industry matches “{industryQuery}”.</p>
+                    )}
                   </div>
                   <FieldError message={formErrors.industry} />
                 </FormSection>
@@ -1038,6 +1047,7 @@ function PrintableFormDialog({
   onError: (message: string) => void;
 }) {
   const [industryId, setIndustryId] = useState<string>("hospital");
+  const [query, setQuery] = useState("");
   const [organisation, setOrganisation] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -1095,8 +1105,11 @@ function PrintableFormDialog({
         <div className="space-y-5 px-6 py-5">
           <div>
             <p className={labelClass}>Industry</p>
-            <div role="radiogroup" aria-label="Industry" className="mt-2 grid max-h-[42vh] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-              {INDUSTRIES.map((ind) => {
+            <div className="mt-2">
+              <IndustrySearch value={query} onChange={setQuery} count={INDUSTRIES.length} />
+            </div>
+            <div role="radiogroup" aria-label="Industry" className="mt-2 grid max-h-[38vh] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+              {filterIndustries(query, industryId).map((ind) => {
                 const Icon = ind.icon;
                 const selected = industryId === ind.id;
                 return (
@@ -1232,5 +1245,35 @@ function IconAction({
     >
       {children}
     </button>
+  );
+}
+
+/** Industries matching a search, keeping the currently selected one visible. */
+function filterIndustries(query: string, selectedId?: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return INDUSTRIES;
+  return INDUSTRIES.filter(
+    (i) =>
+      i.id === selectedId ||
+      i.name.toLowerCase().includes(q) ||
+      i.shortName.toLowerCase().includes(q) ||
+      i.description.toLowerCase().includes(q)
+  );
+}
+
+function IndustrySearch({ value, onChange, count }: { value: string; onChange: (v: string) => void; count: number }) {
+  return (
+    <div className="relative">
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+        placeholder={`Search ${count} industries`}
+        aria-label="Search industries"
+        className={inputClass(false, "pl-9")}
+      />
+    </div>
   );
 }

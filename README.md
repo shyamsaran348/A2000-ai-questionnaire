@@ -1,6 +1,6 @@
 # A2000 | AI Enablement — Questionnaires
 
-Next.js 16 + TypeScript application for A2000 AI Enablement discovery questionnaires across 16 industry verticals (see the table below).
+Next.js 16 + TypeScript application for A2000 AI Enablement discovery questionnaires across 48 industry verticals (see the table below).
 
 Used by clients and consultants to assess business operations, current software systems, and departmental workflows to identify practical opportunities for AI adoption and process automation.
 
@@ -28,23 +28,55 @@ Used by clients and consultants to assess business operations, current software 
 | Industry | Open-form route | Case code |
 | :--- | :--- | :--- |
 | Advertising & Marketing | `/advertising` | `A2000-AD` |
+| Aerospace | `/aerospace` | `A2000-AS` |
 | Agriculture & Agri-business | `/agriculture` | `A2000-AG` |
 | Apparel & Accessories | `/apparel` | `A2000-AP` |
 | Architecture & Design | `/architecture` | `A2000-AR` |
+| Automotive | `/automotive` | `A2000-AU` |
 | Banking | `/banking` | `A2000-BK` |
 | Biotechnology | `/biotechnology` | `A2000-BT` |
+| Building Materials & Equipment | `/building-materials` | `A2000-BM` |
+| Chemical | `/chemical` | `A2000-CH` |
+| Computer | `/computer` | `A2000-CM` |
 | Consulting | `/consulting` | `A2000-CS` |
 | Creative Industry | `/creative` | `A2000-CR` |
+| Culture | `/culture` | `A2000-CU` |
+| Defense | `/defense` | `A2000-DF` |
 | Education | `/education` | `A2000-ED` |
 | Electronics | `/electronics` | `A2000-EL` |
+| Energy & Electric Power | `/energy` | `A2000-EG` |
 | Entertainment & Leisure | `/entertainment` | `A2000-EN` |
 | Finance & FinTech | `/finance` | `A2000-FN` |
 | Food & Beverage | `/food-and-beverage` | `A2000-FB` |
 | Hospital & Healthcare | `/hospital` | `A2000-HOSPITAL` |
+| Hospitality | `/hospitality` | `A2000-HS` |
+| Insurance | `/insurance` | `A2000-INS` |
 | Jewellery & Retail | `/jewellery` | `A2000-JW` |
+| Legal | `/legal` | `A2000-LG` |
+| Manufacturing | `/manufacturing` | `A2000-MF` |
+| Marketing | `/marketing` | `A2000-MK` |
+| Mass Media | `/mass-media` | `A2000-MM` |
+| Mining | `/mining` | `A2000-MN` |
+| Music | `/music` | `A2000-MU` |
+| Petroleum | `/petroleum` | `A2000-PE` |
+| Publishing | `/publishing` | `A2000-PB` |
+| Real Estate | `/real-estate` | `A2000-RE` |
+| Retail, Wholesale & Grocery | `/retail` | `A2000-RT` |
+| Service | `/service` | `A2000-SV` |
+| Shipping | `/shipping` | `A2000-SH` |
+| Software | `/software` | `A2000-SW` |
+| Sports | `/sports` | `A2000-SP` |
+| Support | `/support` | `A2000-SU` |
+| Technology | `/technology` | `A2000-TC` |
+| Telecommunications | `/telecommunications` | `A2000-TL` |
+| Television | `/television` | `A2000-TV` |
 | Testing, Inspection & Certification | `/testing-inspection-certification` | `A2000-TIC` |
+| Transportation | `/transportation` | `A2000-TR` |
+| Travel | `/travel` | `A2000-TRV` |
+| Venture Capital | `/venture-capital` | `A2000-VC` |
+| Water | `/water` | `A2000-WA` |
 
-The list lives in `src/lib/data/industries.ts`. Staff create a client from the dashboard (`/`) and pick one of these; the client completes it at `/portal/<id>`. The open-form routes are for sharing without a client record.
+The list lives in `src/lib/data/industries.ts`. Questions are numbered by position (section.question, e.g. 2.3) the same way on the form, the printable PDF and the submitted PDF. Staff create a client from the dashboard (`/`) and pick one of these; the client completes it at `/portal/<id>`. The open-form routes are for sharing without a client record.
 
 --- | :--- | :--- | :--- | :--- |
 | **Portal Home** | `/` | — | Central industry directory & draft tracker | All 6 industry selection cards, live draft detection |
@@ -122,7 +154,7 @@ Questionarre/
     │   └── SecurityGate.tsx            # Access gate with code verification & URL auto-unlock
     ├── lib/
     │   ├── data/                       # Questionnaire seed data definitions
-    │   │   ├── industries.ts           # Registry of all 16 industries (name, icon, case code, sections)
+    │   │   ├── industries.ts           # Registry of all 48 industries (name, icon, case code, sections)
     │   │   ├── hospital-seed.ts        # Question types + Hospital & Healthcare sections
     │   │   └── <industry>-seed.ts      # One file of sections per industry
     │   ├── db/                         # Database layer

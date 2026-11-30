@@ -29,7 +29,7 @@ export function formatAnswer(q: QuestionDefinition | undefined, stored: StoredLi
     if (q?.type === "rank") {
       return entries
         .sort((a, b) => Number(a[1]) - Number(b[1]))
-        .map(([row, rank]) => `${RANK_LABELS[Number(rank) - 1] ?? rank}: ${row}`)
+        .map(([row, rank]) => `${RANK_LABELS[Number(rank) - 1] ?? rank}: ${withOther(row)}`)
         .join("\n");
     }
     if (q?.type === "rating_grid") {

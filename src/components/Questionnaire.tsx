@@ -174,7 +174,10 @@ function QuestionField({
   const inputId = `input-${q.key}`;
   const describedBy = error ? `${inputId}-error` : q.helpText ? `${inputId}-help` : undefined;
 
-  const otherSelected = value === "Other" || (Array.isArray(value) && value.includes("Other"));
+  const otherSelected =
+    value === "Other" ||
+    (Array.isArray(value) && value.includes("Other")) ||
+    (q.type === "rank" && !!value && typeof value === "object" && "Other" in (value as object));
   const options = (q.options ?? []).map(optionParts);
   const shortOptions = options.length > 3 && options.every((o) => o.label.length <= 42);
 
@@ -295,6 +298,18 @@ function QuestionField({
           </div>
         )}
 
+        {q.type === "rating_grid" && q.gridRows && (
+          <RatingGrid q={q} value={value} department={department} state={state} disabled={disabled} hasError={!!error} />
+        )}
+
+        {q.type === "rank" && q.gridRows && (
+          <RankPicker q={q} value={value} department={department} state={state} disabled={disabled} hasError={!!error} />
+        )}
+
+        {q.type === "indicators" && q.indicatorRows && (
+          <IndicatorRows q={q} value={value} department={department} state={state} disabled={disabled} />
+        )}
+
         {otherSelected && (
           <div className="mt-2.5 sm:max-w-md">
             <input
@@ -314,18 +329,6 @@ function QuestionField({
               </p>
             )}
           </div>
-        )}
-
-        {q.type === "rating_grid" && q.gridRows && (
-          <RatingGrid q={q} value={value} department={department} state={state} disabled={disabled} hasError={!!error} />
-        )}
-
-        {q.type === "rank" && q.gridRows && (
-          <RankPicker q={q} value={value} department={department} state={state} disabled={disabled} hasError={!!error} />
-        )}
-
-        {q.type === "indicators" && q.indicatorRows && (
-          <IndicatorRows q={q} value={value} department={department} state={state} disabled={disabled} />
         )}
 
         {error && (

@@ -195,6 +195,38 @@ export const INDUSTRY_IDS = [
   "electronics",
   "entertainment",
   "testing-inspection-certification",
+  "aerospace",
+  "automotive",
+  "building-materials",
+  "chemical",
+  "computer",
+  "culture",
+  "defense",
+  "energy",
+  "hospitality",
+  "insurance",
+  "legal",
+  "manufacturing",
+  "marketing",
+  "mass-media",
+  "mining",
+  "music",
+  "petroleum",
+  "publishing",
+  "real-estate",
+  "retail",
+  "service",
+  "shipping",
+  "software",
+  "sports",
+  "support",
+  "technology",
+  "telecommunications",
+  "television",
+  "transportation",
+  "travel",
+  "venture-capital",
+  "water",
 ] as const;
 export type IndustryId = (typeof INDUSTRY_IDS)[number];
 
@@ -304,7 +336,10 @@ export function validateAnswer(
     return { error: `Please choose no more than ${q.maxSelect}.` };
   }
 
-  const otherSelected = val === "Other" || (Array.isArray(val) && val.includes("Other"));
+  const otherSelected =
+    val === "Other" ||
+    (Array.isArray(val) && val.includes("Other")) ||
+    (q.type === "rank" && !!val && typeof val === "object" && "Other" in (val as object));
   if (otherSelected && !stored?.customOther?.trim()) {
     return { otherError: "Please specify what “Other” refers to." };
   }
