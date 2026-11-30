@@ -12,6 +12,7 @@ import {
   type StoredAnswer,
 } from "@/lib/validation";
 import { errorTextClass, hintClass, inputClass } from "./ui";
+import { RANK_LABELS, rankCountOf } from "@/lib/answer-format";
 
 export type Answers = Record<string, StoredAnswer>;
 
@@ -259,21 +260,24 @@ function QuestionField({
               const isCheckbox = q.type === "checkbox";
               const list = Array.isArray(value) ? (value as string[]) : [];
               const checked = isCheckbox ? list.includes(opt.value) : value === opt.value;
+              const atLimit = isCheckbox && !!q.maxSelect && !checked && list.length >= q.maxSelect;
               return (
                 <label
                   key={opt.value}
-                  className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 text-[15px] transition-colors ${
+                  className={`flex items-start gap-3 rounded-md border px-3 py-2.5 text-[15px] transition-colors ${
                     checked
                       ? "border-brand/40 bg-brand-50 text-slate-900"
-                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                  } ${disabled ? "pointer-events-none opacity-70" : ""}`}
+                      : atLimit
+                        ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                  } ${atLimit ? "" : "cursor-pointer"} ${disabled ? "pointer-events-none opacity-70" : ""}`}
                 >
                   <input
                     id={i === 0 ? inputId : undefined}
                     type={isCheckbox ? "checkbox" : "radio"}
                     name={q.key}
                     checked={checked}
-                    disabled={disabled}
+                    disabled={disabled || atLimit}
                     onChange={() => {
                       if (isCheckbox) {
                         const next = checked ? list.filter((v) => v !== opt.value) : [...list, opt.value];
@@ -314,6 +318,14 @@ function QuestionField({
 
         {q.type === "rating_grid" && q.gridRows && (
           <RatingGrid q={q} value={value} department={department} state={state} disabled={disabled} hasError={!!error} />
+        )}
+
+        {q.type === "rank" && q.gridRows && (
+          <RankPicker q={q} value={value} department={department} state={state} disabled={disabled} hasError={!!error} />
+        )}
+
+        {q.type === "indicators" && q.indicatorRows && (
+          <IndicatorRows q={q} value={value} department={department} state={state} disabled={disabled} />
         )}
 
         {error && (
@@ -385,6 +397,148 @@ function RatingGrid({
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** "Rank your top three": tap 1st / 2nd / 3rd beside an area. Each place goes to one area only. */
+function RankPicker({
+  q,
+  value,
+  department,
+  state,
+  disabled,
+  hasError,
+}: {
+  q: QuestionDefinition;
+  value: unknown;
+  department: string;
+  state: Api;
+  disabled?: boolean;
+  hasError: boolean;
+}) {
+  const count = rankCountOf(q);
+  const places = RANK_LABELS.slice(0, count);
+  const ranks = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, number>) : {};
+  const byPlace = new Map(Object.entries(ranks).map(([row, r]) => [r, row]));
+
+  const choose = (row: string, place: number) => {
+    const next: Record<string, number> = {};
+    for (const [r, p] of Object.entries(ranks)) {
+      if (r !== row && p !== place) next[r] = p; // free this place and this row
+    }
+    if (ranks[row] !== place) next[row] = place; // tapping the same place again clears it
+    state.setAnswer(q.key, next, department);
+  };
+
+  return (
+    <div>
+      <ol className="mb-3 flex flex-wrap gap-2 text-[13px]" aria-label="Your ranking">
+        {places.map((label, i) => {
+          const row = byPlace.get(i + 1);
+          return (
+            <li
+              key={label}
+              className={`rounded-full border px-3 py-1 ${
+                row ? "border-brand/40 bg-brand-50 text-slate-900" : "border-dashed border-slate-300 text-slate-400"
+              }`}
+            >
+              <span className="font-semibold">{label}:</span> {row ?? "not chosen"}
+            </li>
+          );
+        })}
+      </ol>
+      <div className={`divide-y divide-slate-100 rounded-md border ${hasError ? "border-red-500" : "border-slate-200"}`}>
+        {q.gridRows!.map((row) => (
+          <div
+            key={row}
+            role="radiogroup"
+            aria-label={row}
+            className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <span className="text-[14px] text-slate-800">{row}</span>
+            <div className="flex gap-1.5">
+              {places.map((label, i) => {
+                const selected = ranks[row] === i + 1;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={`${row}: ${label}`}
+                    disabled={disabled}
+                    onClick={() => choose(row, i + 1)}
+                    className={`h-8 w-12 rounded-md border text-[13px] font-medium transition-colors disabled:opacity-60 ${
+                      selected
+                        ? "border-brand bg-brand text-white"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Several short measures, each with its own choices (one per row; tap again to clear). */
+function IndicatorRows({
+  q,
+  value,
+  department,
+  state,
+  disabled,
+}: {
+  q: QuestionDefinition;
+  value: unknown;
+  department: string;
+  state: Api;
+  disabled?: boolean;
+}) {
+  const picked = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, string>) : {};
+
+  const choose = (row: string, option: string) => {
+    const next = { ...picked };
+    if (next[row] === option) delete next[row];
+    else next[row] = option;
+    state.setAnswer(q.key, next, department);
+  };
+
+  return (
+    <div className="space-y-4">
+      {q.indicatorRows!.map((row) => (
+        <div key={row.label} role="radiogroup" aria-label={row.label}>
+          <p className="mb-1.5 text-[14px] text-slate-800">{row.label}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {row.options.map((opt) => {
+              const selected = picked[row.label] === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={disabled}
+                  onClick={() => choose(row.label, opt)}
+                  className={`rounded-full border px-3 py-1.5 text-[13px] transition-colors disabled:opacity-60 ${
+                    selected
+                      ? "border-brand bg-brand text-white"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

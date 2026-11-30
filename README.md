@@ -1,6 +1,6 @@
 # A2000 | AI Enablement — Questionnaires
 
-Next.js 16 + TypeScript application for A2000 AI Enablement discovery questionnaires across industry verticals (Healthcare, Food & Beverage, Jewellery, Finance & FinTech, Manufacturing, and Restaurants).
+Next.js 16 + TypeScript application for A2000 AI Enablement discovery questionnaires across 16 industry verticals (see the table below).
 
 Used by clients and consultants to assess business operations, current software systems, and departmental workflows to identify practical opportunities for AI adoption and process automation.
 
@@ -9,7 +9,7 @@ Used by clients and consultants to assess business operations, current software 
 ## Table of Contents
 1. [Supported Industries & Live Routes](#1-supported-industries--live-routes)
 2. [Key System Features](#2-key-system-features)
-   - [Security Access Code & Gate](#security-access-code--gate)
+   - [Sign-in (server-side)](#sign-in-server-side)
    - [Real-Time Continuous Autosave](#real-time-continuous-autosave)
    - [Strict Form Validation Rules](#strict-form-validation-rules)
    - [Branded PDF & Excel Generation](#branded-pdf--excel-generation)
@@ -25,8 +25,28 @@ Used by clients and consultants to assess business operations, current software 
 
 ## 1. Supported Industries & Live Routes
 
-| Industry | Route | Case Code | Description | Key Focus Areas |
-| :--- | :--- | :--- | :--- | :--- |
+| Industry | Open-form route | Case code |
+| :--- | :--- | :--- |
+| Advertising & Marketing | `/advertising` | `A2000-AD` |
+| Agriculture & Agri-business | `/agriculture` | `A2000-AG` |
+| Apparel & Accessories | `/apparel` | `A2000-AP` |
+| Architecture & Design | `/architecture` | `A2000-AR` |
+| Banking | `/banking` | `A2000-BK` |
+| Biotechnology | `/biotechnology` | `A2000-BT` |
+| Consulting | `/consulting` | `A2000-CS` |
+| Creative Industry | `/creative` | `A2000-CR` |
+| Education | `/education` | `A2000-ED` |
+| Electronics | `/electronics` | `A2000-EL` |
+| Entertainment & Leisure | `/entertainment` | `A2000-EN` |
+| Finance & FinTech | `/finance` | `A2000-FN` |
+| Food & Beverage | `/food-and-beverage` | `A2000-FB` |
+| Hospital & Healthcare | `/hospital` | `A2000-HOSPITAL` |
+| Jewellery & Retail | `/jewellery` | `A2000-JW` |
+| Testing, Inspection & Certification | `/testing-inspection-certification` | `A2000-TIC` |
+
+The list lives in `src/lib/data/industries.ts`. Staff create a client from the dashboard (`/`) and pick one of these; the client completes it at `/portal/<id>`. The open-form routes are for sharing without a client record.
+
+--- | :--- | :--- | :--- | :--- |
 | **Portal Home** | `/` | — | Central industry directory & draft tracker | All 6 industry selection cards, live draft detection |
 | **Hospital & Healthcare** | `/hospital` | `A2000-HOSPITAL` | Healthcare & tertiary hospital discovery | HIS/EMR, Front desk, Clinical charts, Pharmacy, Diagnostics, Insurance |
 | **Food & Beverage** | `/food-and-beverage` | `A2000-FB` | FMCG, Food processing & Spices discovery | Procurement, Recipe consistency, Batch QA, Distributor sales, Swiggy/Zomato |
@@ -39,17 +59,11 @@ Used by clients and consultants to assess business operations, current software 
 
 ## 2. Key System Features
 
-### Security Access Code & Gate
-- All questionnaire pages and the home portal are wrapped in `<SecurityGate />` (`src/components/SecurityGate.tsx`).
-- **Valid Access Codes**: `A2000` (also accepts `A2000AI`, `A2000-2026`, `ENABLE2026`).
-- **Zero-Friction Link Sharing**: Consultants can share direct links with the code in the query string:
-  ```
-  https://<domain>/?code=A2000
-  https://<domain>/finance?code=A2000
-  https://<domain>/jewellery?code=A2000
-  ```
-  Visiting with `?code=A2000` automatically validates, stores in `localStorage` (`a2000_access_code`) and sets an `a2000_access=granted` cookie for 7 days.
-- **Copy Link Feature**: The gate UI includes a "Copy Access Link" button that automatically appends `?code=A2000` to the current URL for instant sharing with clients.
+### Sign-in (server-side)
+- **Staff dashboard**: passkey from `STAFF_PASSKEY`, checked by `/api/auth/staff`.
+- **Client portal**: the client's own passcode, checked by `/api/customers/[id]` (`verify_code`).
+- **Open-form routes**: a code from `ACCESS_CODES`, checked by `/api/auth/access`. Links may carry `?code=...`; the page strips it from the address bar after use.
+- A correct code sets a signed, httpOnly cookie (`src/lib/auth.ts`); API routes check the cookie. No codes are sent to the browser. Wrong codes are rate-limited.
 
 ### Real-Time Continuous Autosave
 - **Client Persistence**: Every keystroke, radio toggle, or checkbox selection is debounced (600ms) and saved to `localStorage` under `a2000_draft_[industry]` (e.g. `a2000_draft_finance`).
@@ -84,7 +98,7 @@ Used by clients and consultants to assess business operations, current software 
 ### Backend Storage & Submissions
 - When a user clicks **Submit & Download PDF**:
   1. **PostgreSQL Database Storage**: Master record saved in `questionnaire_submissions` (with contact person, email, phone, JSONB answers, and submission timestamp) and individual answers upserted to `questionnaire_answers`.
-  2. **Automated PDF Email Dispatch**: The generated PDF report is attached and emailed directly to **`ramyadevi@a2000india.com`** via Resend (configured via `NOTIFICATION_EMAIL` and `RESEND_API_KEY`).
+  2. **Email notification**: the A2000 team inbox (`NOTIFICATION_EMAIL`, default `a2000aiteam@gmail.com`) is emailed through SMTP (Zoho in production; see `src/lib/services/mailer.ts`).
   3. **Local Disk Backup**: JSON and generated `.pdf` file saved in `tmp/submissions/`.
   4. **Browser Download**: The client receives and saves their own copy of the PDF.
 
@@ -108,23 +122,22 @@ Questionarre/
     │   └── SecurityGate.tsx            # Access gate with code verification & URL auto-unlock
     ├── lib/
     │   ├── data/                       # Questionnaire seed data definitions
-    │   │   ├── hospital-seed.ts        # Hospital & Healthcare sections (12 sections)
-    │   │   ├── food-beverage-seed.ts   # Food & Beverage / FMCG sections (12 sections)
-    │   │   ├── jewellery-seed.ts       # Jewellery & Gems sections (12 sections)
-    │   │   └── finance-seed.ts         # Finance & FinTech sections (12 sections)
+    │   │   ├── industries.ts           # Registry of all 16 industries (name, icon, case code, sections)
+    │   │   ├── hospital-seed.ts        # Question types + Hospital & Healthcare sections
+    │   │   └── <industry>-seed.ts      # One file of sections per industry
     │   ├── db/                         # Database layer
     │   │   ├── schema.ts               # Drizzle PostgreSQL schema (organizations, cases, answers)
     │   │   ├── neon.ts                 # Neon serverless client & bootstrap helper
     │   │   └── index.ts                # Drizzle ORM instance
     │   └── services/                   # Business logic services
     │       ├── pdf.ts                  # Formatted A2000 Confidential PDF generator
-    │       ├── email.ts                # Email dispatch service (Resend integration with notification to ramyadevi@a2000india.com)
+    │       ├── email.ts                # Email notifications (SMTP via mailer.ts; team inbox from NOTIFICATION_EMAIL)
     │       ├── excel.ts                # Multi-worksheet Excel (.xlsx) generator
     │       └── store.ts                # In-memory store fallback for answers
     └── app/
         ├── layout.tsx                  # Root layout with Tailwind CSS CDN & typography
         ├── globals.css                 # Global stylesheet
-        ├── page.tsx                    # Discovery Portal Home (Industry directory)
+        ├── page.tsx                    # Staff dashboard (clients, create, PDF, printable forms)
         ├── hospital/
         │   └── page.tsx                # Hospital questionnaire page
         ├── food-and-beverage/
@@ -133,6 +146,8 @@ Questionarre/
         │   └── page.tsx                # Jewellery industry questionnaire page
         ├── finance/
         │   └── page.tsx                # Finance & FinTech questionnaire page
+        ├── <industry>/page.tsx         # One open-form page per industry (same component)
+        ├── portal/[id]/page.tsx        # Client portal for a staff-created client
         └── api/
             ├── questionnaire/
             │   ├── submit/route.ts     # Save submission to disk/db & query responses
@@ -159,13 +174,17 @@ export interface QuestionOption {
 export interface QuestionDefinition {
   key: string;                                                         // Unique key (e.g. fn_q1_company_name)
   label: string;                                                       // Question label
-  type: "text" | "textarea" | "select" | "radio" | "checkbox" | "rating_grid" | "number";
+  type: "text" | "textarea" | "select" | "radio" | "checkbox" | "rating_grid" | "rank" | "indicators" | "number";
   placeholder?: string;
   options?: QuestionOption[] | string[];                               // For radio and checkbox
-  gridColumns?: string[];                                              // Rating grid scale (e.g. 1 to 5)
-  gridRows?: string[];                                                 // Rating grid categories
+  gridColumns?: string[];                                              // rating_grid columns (1-5, or Paper / Excel / Software / Mixed)
+  gridRows?: string[];                                                 // rating_grid rows, or the areas to rank
+  indicatorRows?: { label: string; options: string[] }[];              // indicators: each row has its own choices
+  maxSelect?: number;                                                  // checkbox: "choose up to N"
+  rankCount?: number;                                                  // rank: places to fill (default 3)
   helpText?: string;
   required?: boolean;                                                  // Required validation
+  format?: "email" | "phone" | "url";
 }
 
 export interface SectionDefinition {
@@ -198,7 +217,9 @@ The form state (`answers`) maps each question key to an answer object:
       "Customer experience": 5
     },
     "department": "Executive / Sign-off"
-  }
+  },
+  "bk_q2_rank_top_three_areas": { "value": { "Customer service": 1, "Risk / Fraud": 2, "Lending / Credit": 3 } },
+  "bk_q1_approximate_performance_indicators": { "value": { "Branches": "11–100", "Active customers": "Not sure" } }
 }
 ```
 
@@ -206,83 +227,20 @@ The form state (`answers`) maps each question key to an answer object:
 
 ## 5. How to Add a New Industry (Agent & Developer Guide)
 
-Follow this 3-step guide whenever you need to add a new industry vertical (e.g., `real-estate`, `automotive`, `logistics`):
+If the industry comes as an A2000 discovery document (.pdf or .docx), use the importer in
+[`scripts/industry-import/`](scripts/industry-import/README.md): it converts the document into a seed file.
 
-### Step 1: Create the Seed Data File
-Create `src/lib/data/<industry>-seed.ts`:
-```typescript
-import { SectionDefinition } from "./hospital-seed";
+Otherwise, or after importing:
 
-export const REAL_ESTATE_QUESTIONNAIRE_SECTIONS: SectionDefinition[] = [
-  {
-    number: 1,
-    key: "re_profile",
-    title: "1. Company Profile",
-    defaultDepartment: "Management",
-    description: "Foundational details on scale and operations.",
-    questions: [
-      {
-        key: "re_q1_company_name",
-        label: "Company Name",
-        type: "text",
-        required: true,
-      },
-      {
-        key: "re_q1_email",
-        label: "Official Email Address",
-        type: "text",
-        required: true,
-      },
-      {
-        key: "re_q1_phone",
-        label: "Phone / Mobile Number",
-        type: "text",
-        required: true,
-      },
-      {
-        key: "re_q1_business_type",
-        label: "Type of Real Estate Business",
-        type: "checkbox",
-        options: ["Residential Developer", "Commercial Leasing", "PropTech", "Brokerage", "Other"],
-      },
-    ],
-  },
-  // ... Add sections 2 through 12
-];
-```
-*Rules for Seed Files*:
-- Prefix all question keys with industry abbreviation (e.g., `re_q1_...`).
-- Keep Email and Phone as **separate** fields and mark `required: true`.
-- Always end checkbox/radio lists with `"Other"` (never use "Not sure").
-
-### Step 2: Create the Industry Page
-Create `src/app/<industry>/page.tsx`. Use `src/app/finance/page.tsx` as your baseline:
-1. Replace `FINANCE_QUESTIONNAIRE_SECTIONS` with your new seed constant.
-2. Update the case code (e.g., `caseCode: "A2000-RE"`).
-3. Update `localStorage` key (e.g., `a2000_draft_real_estate`).
-4. Pick an appropriate Lucide icon (e.g., `Building`, `Home`).
-5. Ensure the component is wrapped in `<SecurityGate title="..." subtitle="..." />`.
-
-### Step 3: Register Card on Home Page
-Open `src/app/page.tsx` and add your industry to the `industries` array:
-```typescript
-{
-  title: "Real Estate & Infrastructure",
-  category: "Developers & PropTech",
-  description: "Assessment for residential/commercial developers, property management and brokerage networks.",
-  icon: <Building className="w-6 h-6 text-[#17324D]" />,
-  href: "/real-estate",
-  caseCode: "A2000-RE",
-  storageKey: "a2000_draft_real_estate",
-  highlights: [
-    "12 Sections • Lead CRM & Site Visit Tracking",
-    "Legal Due Diligence & Document Extraction",
-    "Tenant Billing & Construction Procurement",
-  ],
-}
-```
-
-Run `npm run build` to verify clean compilation!
+1. **Seed file**: `src/lib/data/<id>-seed.ts` exporting `<NAME>_QUESTIONNAIRE_SECTIONS: SectionDefinition[]`.
+   Prefix keys with a short code (e.g. `bk_q1_...`). Section 1 must have separate required fields
+   `<p>_q1_company_name`, `<p>_q1_contact_person`, `<p>_q1_email` (`format: "email"`) and `<p>_q1_phone` (`format: "phone"`).
+2. **Id**: add `<id>` to `INDUSTRY_IDS` in `src/lib/validation.ts`.
+3. **Registry**: add an entry to `INDUSTRIES` in `src/lib/data/industries.ts` (name, short name, description,
+   Lucide icon, unique case code, assessment title, and the Section 1 keys under `standalone`).
+   It then appears in the dashboard picker, filter and printable-PDF dialog automatically.
+4. **Page**: `src/app/<id>/page.tsx` containing `<StandaloneQuestionnaire industryId="<id>" />`.
+5. Run `npx tsc --noEmit` and `npm run build`, then check the form, the submitted PDF and the printable PDF.
 
 ---
 

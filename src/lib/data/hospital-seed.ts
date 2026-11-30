@@ -6,11 +6,21 @@ export interface QuestionOption {
 export interface QuestionDefinition {
   key: string;
   label: string;
-  type: "text" | "textarea" | "select" | "radio" | "checkbox" | "rating_grid" | "number";
+  /**
+   * rating_grid: one choice per row from shared `gridColumns` (stored as the 1-based column index).
+   * rank:        pick the top `rankCount` (default 3) of `gridRows` (stored as { row: rank }).
+   * indicators:  each row of `indicatorRows` has its own options (stored as { row label: option }).
+   */
+  type: "text" | "textarea" | "select" | "radio" | "checkbox" | "rating_grid" | "rank" | "indicators" | "number";
   placeholder?: string;
   options?: QuestionOption[] | string[];
   gridColumns?: string[];
   gridRows?: string[];
+  indicatorRows?: { label: string; options: string[] }[];
+  /** checkbox: the most options that may be ticked. */
+  maxSelect?: number;
+  /** rank: how many places to fill (default 3). */
+  rankCount?: number;
   helpText?: string;
   required?: boolean;
   /** Input format used for validation and the right mobile keyboard. */

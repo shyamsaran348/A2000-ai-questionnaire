@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { SectionDefinition } from "@/lib/data/hospital-seed";
 import { A2000_LOGO_PNG_BASE64 } from "./logo-data";
+import { formatAnswer } from "@/lib/answer-format";
 
 interface PdfExportParams {
   caseCode: string;
@@ -106,30 +107,7 @@ export function generateA2000Pdf(params: PdfExportParams): { doc: jsPDF; filenam
     ]);
 
     sec.questions.forEach((q, idx) => {
-      const stored = params.answers[q.key];
-      let answerText = "— (Not filled) —";
-
-      if (stored) {
-        const val = stored.value !== undefined ? stored.value : stored;
-        if (val !== undefined && val !== null) {
-          if (Array.isArray(val)) {
-            let items = [...val];
-            if (stored.customOther) {
-              items = items.map((item) => (item === "Other" ? `Other: ${stored.customOther}` : item));
-            }
-            answerText = items.join(", ");
-          } else if (typeof val === "object") {
-            const pairs = Object.entries(val).map(([k, v]) => `${k}: ${v}/5`);
-            answerText = pairs.length > 0 ? pairs.join("\n") : "—";
-          } else {
-            let str = String(val).replace(/₹/g, "Rs. ");
-            if (str === "Other" && stored.customOther) {
-              str = `Other: ${stored.customOther}`;
-            }
-            answerText = str;
-          }
-        }
-      }
+      const answerText = formatAnswer(q, params.answers[q.key]).replace(/₹/g, "Rs. ") || "— (Not filled) —";
 
       tableRows.push([
         `${sec.number}.${idx + 1} ${q.label}`,

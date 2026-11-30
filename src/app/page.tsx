@@ -21,7 +21,7 @@ import {
   X,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
-import { INDUSTRIES, getIndustry } from "@/lib/data/industries";
+import { INDUSTRIES_BY_NAME as INDUSTRIES, getIndustry } from "@/lib/data/industries";
 import {
   normalizeEmailList,
   normalizePhone,
@@ -597,7 +597,7 @@ export default function InternalDashboard() {
                       return (
                         <label
                           key={ind.id}
-                          className={`flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors ${
+                          className={`flex cursor-pointer items-start gap-3 rounded-md border px-3.5 py-3 transition-colors ${
                             selected ? "border-brand bg-brand-50 ring-1 ring-brand" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
                           }`}
                         >
@@ -1005,7 +1005,7 @@ function PrintableFormDialog({
   onDone: (filename: string) => void;
   onError: (message: string) => void;
 }) {
-  const [industryId, setIndustryId] = useState<string>(INDUSTRIES[0].id);
+  const [industryId, setIndustryId] = useState<string>("hospital");
   const [organisation, setOrganisation] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -1045,7 +1045,7 @@ function PrintableFormDialog({
       aria-labelledby="print-title"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className={`${cardClass} w-full max-w-xl shadow-xl`}>
+      <div className={`${cardClass} max-h-[92vh] w-full max-w-xl overflow-y-auto shadow-xl`}>
         <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
           <div>
             <h2 id="print-title" className="text-lg font-semibold text-navy">
@@ -1063,14 +1063,14 @@ function PrintableFormDialog({
         <div className="space-y-5 px-6 py-5">
           <div>
             <p className={labelClass}>Industry</p>
-            <div role="radiogroup" aria-label="Industry" className="mt-2 grid gap-2 sm:grid-cols-2">
+            <div role="radiogroup" aria-label="Industry" className="mt-2 grid max-h-[42vh] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
               {INDUSTRIES.map((ind) => {
                 const Icon = ind.icon;
                 const selected = industryId === ind.id;
                 return (
                   <label
                     key={ind.id}
-                    className={`flex cursor-pointer items-center gap-3 rounded-md border px-3 py-3 transition-colors ${
+                    className={`flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 transition-colors ${
                       selected ? "border-brand bg-brand-50 ring-1 ring-brand" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
                     }`}
                   >

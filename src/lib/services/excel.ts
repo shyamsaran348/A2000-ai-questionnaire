@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { HOSPITAL_QUESTIONNAIRE_SECTIONS } from "@/lib/data/hospital-seed";
+import { formatAnswer } from "@/lib/answer-format";
 
 interface ExcelExportParams {
   caseCode: string;
@@ -108,16 +109,7 @@ export async function generateCaseWorkbook(data: ExcelExportParams): Promise<Buf
   HOSPITAL_QUESTIONNAIRE_SECTIONS.forEach((sec) => {
     sec.questions.forEach((q) => {
       const stored = data.answers[q.key];
-      let formattedVal = "";
-      if (stored && stored.value !== undefined && stored.value !== null) {
-        if (Array.isArray(stored.value)) {
-          formattedVal = stored.value.join(", ");
-        } else if (typeof stored.value === "object") {
-          formattedVal = JSON.stringify(stored.value);
-        } else {
-          formattedVal = String(stored.value);
-        }
-      }
+      const formattedVal = formatAnswer(q, stored);
 
       responsesSheet.addRow({
         caseId: data.caseCode,
@@ -157,10 +149,7 @@ export async function generateCaseWorkbook(data: ExcelExportParams): Promise<Buf
 
     sec.questions.forEach((q) => {
       const stored = data.answers[q.key];
-      let val = "—";
-      if (stored && stored.value) {
-        val = Array.isArray(stored.value) ? stored.value.join(", ") : String(stored.value);
-      }
+      const val = formatAnswer(q, stored) || "—";
       secSheet.addRow({
         question: q.label,
         answer: val,

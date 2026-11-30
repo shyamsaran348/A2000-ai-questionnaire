@@ -178,7 +178,25 @@ export function validateAccessCode(value: string): string | null {
 // Staff "Create customer" form
 // ---------------------------------------------------------------------------
 
-export const INDUSTRY_IDS = ["hospital", "finance", "food-and-beverage", "jewellery"] as const;
+export const INDUSTRY_IDS = [
+  "hospital",
+  "finance",
+  "food-and-beverage",
+  "jewellery",
+  "advertising",
+  "agriculture",
+  "apparel",
+  "architecture",
+  "banking",
+  "biotechnology",
+  "consulting",
+  "creative",
+  "education",
+  "electronics",
+  "entertainment",
+  "testing-inspection-certification",
+] as const;
+export type IndustryId = (typeof INDUSTRY_IDS)[number];
 
 export interface CustomerInput {
   companyName: string;
@@ -274,6 +292,16 @@ export function validateAnswer(
   if (q.type === "rating_grid" && q.required && q.gridRows) {
     const rated = val && typeof val === "object" ? Object.keys(val as object).length : 0;
     if (rated < q.gridRows.length) return { error: "Please rate every row." };
+  }
+
+  if (q.type === "rank" && val && typeof val === "object") {
+    const need = Math.min(q.rankCount ?? 3, q.gridRows?.length ?? 3);
+    const placed = new Set(Object.values(val as Record<string, number>)).size;
+    if (placed < need) return { error: `Please choose your top ${need} (1st to ${need === 3 ? "3rd" : `${need}th`}).` };
+  }
+
+  if (q.type === "checkbox" && q.maxSelect && Array.isArray(val) && val.length > q.maxSelect) {
+    return { error: `Please choose no more than ${q.maxSelect}.` };
   }
 
   const otherSelected = val === "Other" || (Array.isArray(val) && val.includes("Other"));

@@ -9,7 +9,7 @@ import { QuestionnaireSections, useQuestionnaire } from "./Questionnaire";
 import { ConfirmSubmit, QuestionnaireShell, SubmittedScreen } from "./QuestionnaireShell";
 import { btnGhost, btnPrimary } from "./ui";
 
-/** Shared implementation of the /hospital, /finance, /food-and-beverage and /jewellery pages. */
+/** Shared implementation of the standalone industry pages (/hospital, /banking, ...). */
 export default function StandaloneQuestionnaire({ industryId }: { industryId: IndustryConfig["id"] }) {
   const ind = getIndustry(industryId);
   const cfg = ind.standalone;

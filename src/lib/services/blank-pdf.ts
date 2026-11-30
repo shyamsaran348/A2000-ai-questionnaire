@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import type { QuestionDefinition, SectionDefinition } from "@/lib/data/hospital-seed";
 import { A2000_LOGO_PNG_BASE64 } from "./logo-data";
+import { RANK_LABELS, rankCountOf } from "@/lib/answer-format";
 
 /**
  * Printable, blank questionnaire for completing by hand.
@@ -234,7 +235,8 @@ export function generateBlankQuestionnairePdf(p: BlankPdfParams): { doc: jsPDF; 
     if (q.type === "textarea") body = 4 * LINE_GAP + 3;
     else if (q.type === "text" || q.type === "number") body = LINE_GAP + 3;
     else if (isChoice) body = 6 + (twoCol ? Math.ceil(opts.length / 2) : opts.length) * 6.2 + (opts.includes("Other") ? LINE_GAP : 0);
-    else if (q.type === "rating_grid") body = 10 + Math.min(3, q.gridRows?.length ?? 0) * 9; // header + a few rows
+    else if (q.type === "rating_grid" || q.type === "rank") body = 10 + Math.min(3, q.gridRows?.length ?? 0) * 9; // header + a few rows
+    else if (q.type === "indicators") body = Math.min(2, q.indicatorRows?.length ?? 0) * 13;
 
     ensure(head + body + 6);
 
@@ -258,7 +260,7 @@ export function generateBlankQuestionnairePdf(p: BlankPdfParams): { doc: jsPDF; 
       const round = q.type !== "checkbox";
       y += 5;
       setText(8, "italic", MUTED);
-      doc.text(round ? "(select one)" : "(select all that apply)", M + 10, y);
+      doc.text(round ? "(select one)" : q.maxSelect ? `(select up to ${q.maxSelect})` : "(select all that apply)", M + 10, y);
       y += 1;
       setText(9.5, "normal", INK);
       const colW = (CONTENT_W - 10) / 2;
@@ -287,10 +289,57 @@ export function generateBlankQuestionnairePdf(p: BlankPdfParams): { doc: jsPDF; 
       y = maxY + 4;
     } else if (q.type === "rating_grid" && q.gridRows) {
       drawGrid(q);
+    } else if (q.type === "rank" && q.gridRows) {
+      drawGrid({ ...q, gridColumns: RANK_LABELS.slice(0, rankCountOf(q)) });
+    } else if (q.type === "indicators" && q.indicatorRows) {
+      drawIndicators(q);
     } else {
       writeLines(2, M + 10, CONTENT_W - 10);
     }
     y += 6;
+  }
+
+  /** Each row: a label, then its own options in a line of tick circles. */
+  function drawIndicators(q: QuestionDefinition) {
+    const x0 = M + 10;
+    const w = CONTENT_W - 10;
+    y += 2;
+    q.indicatorRows!.forEach((row) => {
+      setText(9, "normal", INK);
+      const label = wrap(row.label, w);
+      const opts = row.options.map(clean);
+      // lay options out left to right, wrapping when the line is full
+      const lines: string[][] = [[]];
+      let lineW = 0;
+      setText(8.5, "normal", INK);
+      opts.forEach((o) => {
+        const ow = doc.getTextWidth(o) + 11;
+        if (lineW + ow > w && lines[lines.length - 1].length) {
+          lines.push([]);
+          lineW = 0;
+        }
+        lines[lines.length - 1].push(o);
+        lineW += ow;
+      });
+      const h = label.length * lineH(9) + lines.length * 6.5 + 2;
+      if (y + h + 3 > BOTTOM) newPage();
+      setText(9, "normal", INK);
+      label.forEach((l) => {
+        y += lineH(9);
+        doc.text(l, x0, y);
+      });
+      setText(8.5, "normal", INK);
+      lines.forEach((ln) => {
+        y += 6.5;
+        let x = x0;
+        ln.forEach((o) => {
+          box(x, y, true);
+          doc.text(o, x + 6, y);
+          x += doc.getTextWidth(o) + 11;
+        });
+      });
+      y += 3;
+    });
   }
 
   function drawGrid(q: QuestionDefinition) {
