@@ -152,18 +152,18 @@ export function generateBlankQuestionnairePdf(p: BlankPdfParams): { doc: jsPDF; 
     doc.rect(M, y, CONTENT_W, 9, "F");
     setText(10.5, "bold", [255, 255, 255]);
     doc.text(`Section ${sIdx + 1}  -  ${title}`, M + 4, y + 6.1);
-    y += 9;
+    y += 9 + 5; // baseline of the first line under the banner (clear of the bar)
     if (descLines.length) {
-      y += 5;
       setText(9, "italic", MUTED);
       descLines.forEach((l) => {
         doc.text(l, M + 4, y);
         y += lineH(9);
       });
+      y += 1.5;
     }
     setText(8.5, "normal", MUTED);
-    doc.text(`Typically answered by: ${clean(sec.defaultDepartment)}`, M + 4, y + 1.5);
-    y += 8;
+    doc.text(`Typically answered by: ${clean(sec.defaultDepartment)}`, M + 4, y);
+    y += 6.5;
 
     sec.questions.forEach((q, qIdx) => drawQuestion(q, `${sIdx + 1}.${qIdx + 1}`));
     y += 4;
