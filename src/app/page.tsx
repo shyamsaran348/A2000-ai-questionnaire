@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -108,6 +108,7 @@ export default function InternalDashboard() {
 
   // View
   const [view, setView] = useState<"directory" | "create">("directory");
+  const createEntryPushed = useRef(false);
 
   // Directory
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -251,13 +252,44 @@ export default function InternalDashboard() {
     setCreateSuccess(null);
     setCreateError(null);
     setView("create");
+    // Make "Create customer" a browser-history step, so the Back button returns to the list
+    // instead of leaving the dashboard.
+    if (new URLSearchParams(window.location.search).get("view") !== "create") {
+      window.history.pushState(null, "", "?view=create");
+      createEntryPushed.current = true;
+    }
   };
 
-  const backToDirectory = () => {
+  const showDirectory = () => {
     setCreateSuccess(null);
     setCreateError(null);
     setView("directory");
   };
+
+  const backToDirectory = () => {
+    if (createEntryPushed.current) {
+      window.history.back(); // the popstate handler below shows the list
+    } else {
+      window.history.replaceState(null, "", window.location.pathname);
+      showDirectory();
+    }
+  };
+
+  // Browser Back / Forward between the list and the create form.
+  useEffect(() => {
+    const sync = () => {
+      const wantsCreate = new URLSearchParams(window.location.search).get("view") === "create";
+      if (wantsCreate) {
+        setView("create");
+      } else {
+        createEntryPushed.current = false;
+        showDirectory();
+      }
+    };
+    sync(); // also handles a page refresh on ?view=create
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
 
   // --- Form helpers --------------------------------------------------------
 
