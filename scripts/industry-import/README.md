@@ -21,6 +21,8 @@ Then, for each new industry:
 3. Add its entry (name, icon, case code, standalone keys) to `INDUSTRIES` in `src/lib/data/industries.ts`.
 4. Create `src/app/<id>/page.tsx` (copy any existing industry page and change the id).
 5. Run `npx tsc --noEmit` and `npm run build`, then check the form, the submitted PDF and the printable PDF.
+   `npx tsx --tsconfig tsconfig.json scripts/check-printable-pdfs.ts` builds every printable PDF and reports
+   overlapping text, text past the margins or into the header/footer, and text drawn over the section banners.
 
 What the converter understands: sections, "Typically answered by", select-one / select-all /
 choose-up-to-two lists (with "Other"), "rank your top three", "how is work recorded" grids,

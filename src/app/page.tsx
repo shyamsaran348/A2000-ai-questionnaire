@@ -635,7 +635,7 @@ export default function InternalDashboard() {
                       return (
                         <label
                           key={ind.id}
-                          className={`flex cursor-pointer items-start gap-3 rounded-md border px-3.5 py-3 transition-colors ${
+                          className={`relative flex cursor-pointer items-start gap-3 rounded-md border px-3.5 py-3 transition-colors ${
                             selected ? "border-brand bg-brand-50 ring-1 ring-brand" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
                           }`}
                         >
@@ -1115,7 +1115,7 @@ function PrintableFormDialog({
                 return (
                   <label
                     key={ind.id}
-                    className={`flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 transition-colors ${
+                    className={`relative flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 transition-colors ${
                       selected ? "border-brand bg-brand-50 ring-1 ring-brand" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
                     }`}
                   >
