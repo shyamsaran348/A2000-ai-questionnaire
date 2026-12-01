@@ -227,3 +227,60 @@ export function submissionEmail(opts: {
     text,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Thank-you note to the client after they submit
+// ---------------------------------------------------------------------------
+
+export function submissionThankYouEmail(opts: {
+  contactName: string;
+  companyName: string;
+  industryName: string;
+  submittedAt: string;
+}): Rendered {
+  const o = opts;
+  const greeting = o.contactName ? `Dear ${o.contactName},` : "Hello,";
+  const subject = `Thank you - your AI Enablement assessment has been received`;
+
+  const body = `
+    <h1 style="margin:0 0 20px 0;font-family:${FONT};font-size:20px;line-height:28px;color:${NAVY};font-weight:bold;">Thank you for completing the assessment</h1>
+    ${p(escapeHtml(greeting))}
+    ${p(`Thank you for completing the ${escapeHtml(o.industryName)} discovery assessment for <strong>${escapeHtml(o.companyName)}</strong>. Your responses have been received by the A2000 AI Enablement team.`)}
+    ${detailsTable([
+      ["Organisation", escapeHtml(o.companyName)],
+      ["Assessment", escapeHtml(o.industryName)],
+      ["Submitted", `${escapeHtml(o.submittedAt)} IST`],
+    ])}
+    ${p("Our consultants will review your responses and contact you to arrange the next step, a discovery discussion about your priorities and where AI can add the most value.")}
+    ${p("If you have any questions in the meantime, simply reply to this email.")}
+  `;
+
+  const text = [
+    greeting,
+    "",
+    `Thank you for completing the ${o.industryName} discovery assessment for ${o.companyName}. Your responses have been received by the A2000 AI Enablement team.`,
+    "",
+    `Organisation: ${o.companyName}`,
+    `Assessment: ${o.industryName}`,
+    `Submitted: ${o.submittedAt} IST`,
+    "",
+    "Our consultants will review your responses and contact you to arrange the next step, a discovery discussion about your priorities and where AI can add the most value.",
+    "",
+    "If you have any questions in the meantime, simply reply to this email.",
+    "",
+    "Regards,",
+    "A2000 AI Enablement Service",
+    "",
+    TEXT_FOOTER,
+  ].join("\n");
+
+  return {
+    subject,
+    html: layout({
+      preheader: `We have received the assessment for ${o.companyName}.`,
+      body,
+      footerNote: `This email was sent to confirm that the assessment for ${escapeHtml(o.companyName)} was submitted.`,
+    }),
+    text,
+  };
+}

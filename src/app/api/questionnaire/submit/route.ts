@@ -4,7 +4,8 @@ import path from "path";
 import { sql, ensureTablesCreated } from "@/lib/db/neon";
 import { memoryStore } from "@/lib/services/store";
 import { sendSubmissionNotification } from "@/lib/services/email";
-import { teamEmail } from "@/lib/services/mailer";
+import { isMailConfigured, sendMail, teamEmail } from "@/lib/services/mailer";
+import { submissionThankYouEmail } from "@/lib/services/email-templates";
 import { hasFormAccess, hasPortalAccess, isStaff, unauthorized } from "@/lib/auth";
 import { INDUSTRIES } from "@/lib/data/industries";
 import { validateEmail, validatePhone, validateQuestionnaire } from "@/lib/validation";
@@ -248,6 +249,28 @@ export async function POST(request: Request) {
       filename,
     });
 
+    // 4b. Thank-you note to the client (does not affect the submission if it fails)
+    let clientThankYouSent = false;
+    const clientAddress = typeof email === "string" ? email.trim() : "";
+    if (clientAddress && !validateEmail(clientAddress) && clientAddress.toLowerCase() !== targetRecipient.toLowerCase() && isMailConfigured()) {
+      try {
+        const contactFirst = typeof contactPerson === "string" ? contactPerson.split(",")[0].trim() : "";
+        await sendMail({
+          to: clientAddress,
+          ...submissionThankYouEmail({
+            contactName: contactFirst,
+            companyName: safeClientName,
+            industryName: industryConfig?.name ?? (industry || "AI Enablement"),
+            submittedAt: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+          }),
+        });
+        clientThankYouSent = true;
+        console.log(`[Email Service] Sent thank-you note to ${clientAddress}.`);
+      } catch (err: any) {
+        console.error("[Email Service] Thank-you note failed:", err.message);
+      }
+    }
+
     // 5. Update pdf_sent status in DB if email was sent
     if (storedInDb && emailResult.success) {
       try {
@@ -271,6 +294,7 @@ export async function POST(request: Request) {
       clientName: safeClientName,
       storedInDb,
       emailResult,
+      clientThankYouSent,
       submittedAt,
     });
   } catch (error: any) {
