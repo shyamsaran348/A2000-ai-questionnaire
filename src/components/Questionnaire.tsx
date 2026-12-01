@@ -202,12 +202,10 @@ function QuestionField({
         <span className="w-8 shrink-0 pt-px font-mono text-[13px] font-medium text-slate-400 sm:w-9">{number}</span>
         <span>
           {q.label}
-          {q.required ? (
+          {q.required && (
             <span className="ml-1 text-red-600" aria-hidden>
               *
             </span>
-          ) : (
-            <span className="ml-2 text-[13px] font-normal text-slate-400">Optional</span>
           )}
         </span>
       </label>

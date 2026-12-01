@@ -45,15 +45,19 @@ export default function ClientPortalPage({ params }: { params: Promise<{ id: str
   const { answers, setAnswers } = q;
   const loadedAnswers = useRef<Answers | null>(null);
 
-  // 1. Load the customer record. Saved answers only come back once the passcode was accepted.
-  const loadCustomer = useCallback(async () => {
+  // 1. Load the customer record. The form is shown only after the passcode is entered on this visit
+  //    (even if this browser was unlocked before, or belongs to A2000 staff), and only then are the
+  //    saved answers placed in the form.
+  const loadCustomer = useCallback(async (afterPasscode = false) => {
     try {
       const res = await fetch(`/api/customers/${customerId}`, { cache: "no-store" });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || "Assessment portal not found");
       const c: Customer = data.customer;
       setCustomer(c);
-      setIsUnlocked(!!c.unlocked);
+      if (c.status === "submitted") setIsSubmitted(true);
+      if (!afterPasscode || !c.unlocked) return;
+      setIsUnlocked(true);
 
       // Only the organisation name is pre-filled; the client enters contact details themselves.
       const cfg = getIndustry(c.industry).standalone;
@@ -65,7 +69,6 @@ export default function ClientPortalPage({ params }: { params: Promise<{ id: str
       loadedAnswers.current = saved;
       setAnswers(saved);
       if (c.answers && Object.keys(c.answers).length > 0) setLastSaved("Restored");
-      if (c.status === "submitted") setIsSubmitted(true);
     } catch (err: any) {
       setLoadError(err.message);
     } finally {
@@ -130,7 +133,7 @@ export default function ClientPortalPage({ params }: { params: Promise<{ id: str
           // Re-entering after an expired session: keep what is on screen (it autosaves next).
           setIsUnlocked(true);
         } else {
-          await loadCustomer(); // first unlock: fetch the saved answers
+          await loadCustomer(true); // first unlock on this visit: fetch the saved answers
         }
       } else {
         setAuthError(data.error || "That passcode is incorrect. Check your invitation email and try again.");
