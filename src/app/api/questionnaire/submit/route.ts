@@ -257,6 +257,7 @@ export async function POST(request: Request) {
         const contactFirst = typeof contactPerson === "string" ? contactPerson.split(",")[0].trim() : "";
         await sendMail({
           to: clientAddress,
+          noReply: true,
           ...submissionThankYouEmail({
             contactName: contactFirst,
             companyName: safeClientName,

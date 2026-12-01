@@ -66,18 +66,23 @@ export interface OutgoingMail {
   html: string;
   text: string;
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
+  /** Automated message the recipient should not reply to: no Reply-To, "(No-reply)" sender name,
+   *  and auto-response suppression headers. */
+  noReply?: boolean;
 }
 
 export async function sendMail(mail: OutgoingMail) {
   const cfg = getMailConfig();
   if (!cfg) throw new Error("Email is not configured (set SMTP_* or GMAIL_* environment variables)");
 
-  const fromName = process.env.MAIL_FROM_NAME || "A2000 AI Enablement Service";
-  const replyTo = process.env.MAIL_REPLY_TO || teamEmail();
+  const baseName = process.env.MAIL_FROM_NAME || "A2000 AI Enablement Service";
+  const fromName = mail.noReply ? `${baseName} (No-reply)` : baseName;
+  const replyTo = mail.noReply ? undefined : process.env.MAIL_REPLY_TO || teamEmail();
 
   const info = await cfg.transporter.sendMail({
     from: { name: fromName, address: cfg.fromAddress },
     replyTo,
+    headers: mail.noReply ? { "Auto-Submitted": "auto-generated", "X-Auto-Response-Suppress": "All" } : undefined,
     to: mail.to,
     cc: mail.cc,
     subject: mail.subject,

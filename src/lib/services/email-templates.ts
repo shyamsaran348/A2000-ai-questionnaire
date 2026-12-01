@@ -252,7 +252,7 @@ export function submissionThankYouEmail(opts: {
       ["Submitted", `${escapeHtml(o.submittedAt)} IST`],
     ])}
     ${p("Our consultants will review your responses and contact you to arrange the next step, a discovery discussion about your priorities and where AI can add the most value.")}
-    ${p("If you have any questions in the meantime, simply reply to this email.")}
+    ${p(`<span style="color:${MUTED};">This is an automated message, so please do not reply to this email. If you have any questions, please contact your A2000 consultant.</span>`)}
   `;
 
   const text = [
@@ -266,7 +266,7 @@ export function submissionThankYouEmail(opts: {
     "",
     "Our consultants will review your responses and contact you to arrange the next step, a discovery discussion about your priorities and where AI can add the most value.",
     "",
-    "If you have any questions in the meantime, simply reply to this email.",
+    "This is an automated message, so please do not reply to this email. If you have any questions, please contact your A2000 consultant.",
     "",
     "Regards,",
     "A2000 AI Enablement Service",
@@ -279,7 +279,7 @@ export function submissionThankYouEmail(opts: {
     html: layout({
       preheader: `We have received the assessment for ${o.companyName}.`,
       body,
-      footerNote: `This email was sent to confirm that the assessment for ${escapeHtml(o.companyName)} was submitted.`,
+      footerNote: `This is an automated confirmation that the assessment for ${escapeHtml(o.companyName)} was submitted. Replies to this address are not monitored.`,
     }),
     text,
   };
