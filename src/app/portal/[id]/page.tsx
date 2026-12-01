@@ -3,7 +3,7 @@
 import React, { useState, useEffect, use, useRef, useCallback } from "react";
 import { AlertCircle, Loader2, Lock } from "lucide-react";
 import { getIndustry } from "@/lib/data/industries";
-import { generateA2000Pdf, downloadPdf } from "@/lib/services/pdf";
+import { generateA2000Pdf } from "@/lib/services/pdf";
 import BrandLogo from "@/components/BrandLogo";
 import { QuestionnaireSections, useQuestionnaire, type Answers } from "@/components/Questionnaire";
 import { ConfirmSubmit, QuestionnaireShell, SubmittedScreen } from "@/components/QuestionnaireShell";
@@ -183,7 +183,6 @@ export default function ClientPortalPage({ params }: { params: Promise<{ id: str
       }
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error();
-      downloadPdf(pdf.doc, pdf.filename);
       setIsSubmitted(true);
     } catch {
       setSubmitError("We couldn't record your submission. Please try again, or contact your A2000 consultant.");
@@ -302,7 +301,7 @@ export default function ClientPortalPage({ params }: { params: Promise<{ id: str
         open={confirmOpen}
         onCancel={() => setConfirmOpen(false)}
         onConfirm={submit}
-        body="Your responses will be sent to A2000 and a PDF copy will download to your device. You won't be able to edit them afterwards."
+        body="Your responses will be sent to A2000. You won't be able to edit them afterwards."
       />
     </>
   );

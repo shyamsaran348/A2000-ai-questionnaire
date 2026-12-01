@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getIndustry, type IndustryConfig } from "@/lib/data/industries";
-import { generateA2000Pdf, downloadPdf } from "@/lib/services/pdf";
+import { generateA2000Pdf } from "@/lib/services/pdf";
 import SecurityGate from "./SecurityGate";
 import { QuestionnaireSections, useQuestionnaire } from "./Questionnaire";
 import { ConfirmSubmit, QuestionnaireShell, SubmittedScreen } from "./QuestionnaireShell";
@@ -102,7 +102,6 @@ export default function StandaloneQuestionnaire({ industryId }: { industryId: In
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || "Submission failed");
-      downloadPdf(pdf.doc, pdf.filename);
       localStorage.removeItem(cfg.draftKey);
       setIsSubmitted(true);
     } catch (e: any) {
@@ -134,8 +133,8 @@ export default function StandaloneQuestionnaire({ industryId }: { industryId: In
             </Link>
           }
         >
-          Thank you. Your responses have been received by A2000 and a PDF copy has been downloaded to your device. Our
-          team will review your submission and be in touch shortly.
+          Thank you. Your responses have been received by A2000. Our team will review your submission and be in touch
+          shortly.
         </SubmittedScreen>
       ) : (
         <>
@@ -176,7 +175,7 @@ export default function StandaloneQuestionnaire({ industryId }: { industryId: In
             open={confirmOpen}
             onCancel={() => setConfirmOpen(false)}
             onConfirm={submit}
-            body="Your responses will be sent to A2000 and a PDF copy will download to your device."
+            body="Your responses will be sent to A2000. You won't be able to edit them afterwards."
           />
         </>
       )}
